@@ -43,7 +43,9 @@ import app.grapheneos.apps.util.invokeOnCompletionOnMainThread
 import app.grapheneos.apps.util.simpleName
 import com.github.michaelbull.result.Err
 import com.github.michaelbull.result.Ok
+import com.github.michaelbull.retry.policy.RetryPolicy
 import com.github.michaelbull.retry.policy.binaryExponentialBackoff
+import com.github.michaelbull.retry.policy.stopAtAttempts
 import com.github.michaelbull.retry.result.retry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -186,7 +188,7 @@ object PackageStates : LifecycleEventObserver {
     }
 
     suspend fun requestRepoUpdateRetrying(force: Boolean = false, isManuallyRequested: Boolean = false): RepoUpdateError? {
-        val (_, err) = retry(binaryExponentialBackoff(1_000, 30_000)) {
+        val (_, err) = retry(RetryPolicy(binaryExponentialBackoff(1_000, 30_000), stopAtAttempts(5))) {
             val err = requestRepoUpdate(force, isManuallyRequested)
             if (err != null) Err(err) else Ok(Unit)
         }
@@ -288,7 +290,7 @@ object PackageStates : LifecycleEventObserver {
     }
 
     private fun updateDownloadFgServiceState() {
-        if (installTasks.sumOf { it.downloadProgress.get() } < installTasks.sumOf { it.downloadTotal }) {
+        if (installTasks.sumOf { it.downloadProgress.get() } < installTasks.sumOf { it.downloadTotal.get() }) {
             if (serviceStarted || ActivityUtils.mostRecentResumedActivity() != null) {
                 val notif = PackageDownloadFgService.createNotification(installTasks)
                 if (notif != null) {

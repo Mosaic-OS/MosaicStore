@@ -21,9 +21,9 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.security.GeneralSecurityException
 
 private const val METADATA_VERSION = 1
-private const val CACHE_FILE_VERSION = 1
+private const val CACHE_FILE_VERSION = 2
 
-private const val MIN_TIMESTAMP = 1_770_000_000L
+private const val MIN_TIMESTAMP = 1_792_550_000L
 private const val PUBLIC_KEY = BuildConfig.REPO_PUBLIC_KEY
 private const val KEY_VERSION = BuildConfig.REPO_KEY_VERSION
 
@@ -54,7 +54,7 @@ fun fetchRepo(currentRepo: Repo): Repo {
                 throwResponseCodeException(conn.v)
             }
 
-            fetchInner(conn.v, MIN_TIMESTAMP)
+            fetchInner(conn.v, maxOf(currentRepo.timestamp, MIN_TIMESTAMP))
         }
     }
 }
@@ -116,7 +116,11 @@ fun getCachedRepo(): Repo {
         val json = dis.readByteArray().toString(UTF_8)
         check(dis.available() == 0)
 
-        Repo(JSONObject(json), eTag)
+        if (fileVersion != CACHE_FILE_VERSION) {
+            createDummy(JSONObject(json).getLong("time"))
+        } else {
+            Repo(JSONObject(json), eTag)
+        }
     } catch (e: Exception) {
         // A corrupt/incompatible cache must not become a fatal init error at startup.
         Log.e("RepoRetriever", "failed to read cached repo, falling back to dummy", e)
@@ -125,9 +129,9 @@ fun getCachedRepo(): Repo {
 }
 
 // make a dummy repo to remove the need to check for null Repo everywhere
-private fun createDummy(): Repo {
+private fun createDummy(minTimestamp: Long = MIN_TIMESTAMP): Repo {
     val jo = JSONObject().apply {
-        put("time", MIN_TIMESTAMP)
+        put("time", maxOf(MIN_TIMESTAMP, minTimestamp))
         put("packages", JSONObject())
     }
     return Repo(jo, eTag = "", isDummy = true)
