@@ -50,7 +50,7 @@ android {
         applicationId = "apps.mosaicos.io"
         minSdk = 31
         targetSdk = 37
-        versionCode = 9
+        versionCode = 10
         versionName = versionCode.toString()
 
         buildConfigField(
